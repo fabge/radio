@@ -53,6 +53,7 @@ def main():
         print(f"auth2 HTTP {status}; Japanese area recognized: {bool(re.fullmatch(r'JP[0-9]+', area))}", flush=True)
         if status != 200 or not re.fullmatch(r"JP[0-9]+", area):
             continue
+        print(f"Listening area: {area}", flush=True)
 
         status, _, body = request(f"https://{host}/v3/station/stream/pc_html5/INT.xml", {})
         print(f"stream discovery HTTP {status}", flush=True)
@@ -62,8 +63,12 @@ def main():
         stream_headers = {"X-Radiko-Authtoken": token, "X-Radiko-AreaId": area}
         for stream in streams:
             url = f"{stream.text}?station_id=INT&start_at={start}&ft={start}&seek={start}&end_at={end}&to={end}&l=300&lsid={uuid.uuid4().hex}&type=c"
-            status, _, body = request(url, stream_headers)
+            status, response_headers, body = request(url, stream_headers)
             print(f"{urllib.parse.urlparse(url).hostname}: direct HTTP {status}; HLS playlist: {body.startswith(b'#EXTM3U')}", flush=True)
+            if status != 200:
+                print(f"Response server: {response_headers.get('Server')}; content type: {response_headers.get('Content-Type')}", flush=True)
+                error_body = body.decode(errors="replace").replace(token, "[token]")
+                print("Response body: " + re.sub(r"https?://\S+", "[URL]", error_body)[:1000], flush=True)
             ffmpeg_headers = "".join(f"{key}: {value}\r\n" for key, value in stream_headers.items())
             try:
                 result = subprocess.run(
