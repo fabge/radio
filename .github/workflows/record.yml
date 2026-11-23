@@ -23,71 +23,17 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
       - name: Set up environment
         run: |
           sudo apt-get update
           sudo apt-get install -y libxml2-utils ffmpeg wireguard
 
-      - name: Set up Mullvad VPN
-        id: vpn
-        run: |
-          # The subscription is not kept permanently, so an expired account is
-          # the one expected outage: skip the run cleanly. Checked before the
-          # tunnel is up, which would otherwise route this request into it.
-          TOKEN=$(curl -sf --max-time 30 -X POST https://api.mullvad.net/auth/v1/token \
-            -H 'content-type: application/json' \
-            -d '{"account_number":"${{ secrets.MULLVAD_ACCOUNT }}"}' | jq -er .access_token)
-          echo "::add-mask::$TOKEN"
-          EXPIRY=$(curl -sf --max-time 30 https://api.mullvad.net/accounts/v1/accounts/me \
-            -H "Authorization: Bearer $TOKEN" | jq -er .expiry)
-          if [ "$(date -d "$EXPIRY" +%s)" -le "$(date +%s)" ]; then
-            echo "connected=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Mullvad subscription expired on $EXPIRY. Skipping this week's recording; it resumes automatically once the subscription is renewed."
-            exit 0
-          fi
-          echo "Mullvad subscription active until $EXPIRY"
-
-          # Create WireGuard config from secret
-          sudo mkdir -p /etc/wireguard
-          echo "${{ secrets.MULLVAD_WG_CONFIG }}" | sudo tee /etc/wireguard/wg0.conf > /dev/null
-          # Start WireGuard
-          sudo wg-quick up wg0
-
-          # wg-quick brings the interface up regardless of whether the peer
-          # answers, so wait for a handshake before trusting the tunnel.
-          HANDSHAKE=
-          for _ in $(seq 30); do
-            LATEST=$(sudo wg show wg0 latest-handshakes 2>/dev/null | awk '{print $2}' | sort -rn | head -1) || true
-            if [ -n "$LATEST" ] && [ "$LATEST" != "0" ]; then
-              HANDSHAKE=yes
-              break
-            fi
-            sleep 1
-          done
-          sudo wg show wg0 || true
-
-          if [ -z "$HANDSHAKE" ]; then
-            echo "Error: no WireGuard handshake after 30s although the subscription is active. Check that the config's server is still in https://mullvad.net/en/servers and its device key is still registered on the account."
-            exit 1
-          fi
-
-          # The tunnel is confirmed working, so anything below is a real fault.
-          IP_INFO=$(curl -sf --max-time 30 https://ipinfo.io/json) || {
-            echo "Error: tunnel is up but https://ipinfo.io/json is unreachable, so the exit country cannot be confirmed."
-            exit 1
-          }
-          echo "$IP_INFO"
-          COUNTRY=$(echo "$IP_INFO" | jq -r '.country')
-          if [ "$COUNTRY" != "JP" ]; then
-            echo "Error: VPN not connected to Japan (got: $COUNTRY). Radiko requires a Japanese IP."
-            exit 1
-          fi
-          echo "connected=true" >> "$GITHUB_OUTPUT"
-          echo "VPN connected to Japan successfully"
-
       - name: Calculate recording date (JST)
         id: date
-        if: steps.vpn.outputs.connected == 'true'
         env:
           INPUT_DATE: ${{ inputs.date }}
         run: |
@@ -98,6 +44,31 @@ jobs:
           echo "date_ddmmyyyy=$JST_DATE_DDMMYYYY" >> $GITHUB_OUTPUT
           echo "date_yyyymmdd=$JST_DATE_YYYYMMDD" >> $GITHUB_OUTPUT
           echo "Recording date (JST): $JST_DATE_DDMMYYYY"
+
+      - name: Set up Mullvad VPN
+        id: vpn
+        env:
+          MULLVAD_ACCOUNT: ${{ secrets.MULLVAD_ACCOUNT }}
+          MULLVAD_WG_CONFIG: ${{ secrets.MULLVAD_WG_CONFIG }}
+          RECORDING_DATE: ${{ steps.date.outputs.date_yyyymmdd }}
+        run: |
+          # The subscription is not kept permanently, so an expired account is
+          # the one expected outage: skip the run cleanly. Checked before the
+          # tunnel is up, which would otherwise route this request into it.
+          TOKEN=$(curl -sf --max-time 30 -X POST https://api.mullvad.net/auth/v1/token \
+            -H 'content-type: application/json' \
+            -d "{\"account_number\":\"$MULLVAD_ACCOUNT\"}" | jq -er .access_token)
+          echo "::add-mask::$TOKEN"
+          EXPIRY=$(curl -sf --max-time 30 https://api.mullvad.net/accounts/v1/accounts/me \
+            -H "Authorization: Bearer $TOKEN" | jq -er .expiry)
+          if [ "$(date -d "$EXPIRY" +%s)" -le "$(date +%s)" ]; then
+            echo "connected=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Mullvad subscription expired on $EXPIRY. Skipping this week's recording; it resumes automatically once the subscription is renewed."
+            exit 0
+          fi
+          echo "Mullvad subscription active until $EXPIRY"
+
+          python .github/scripts/select_mullvad_relay.py
 
       - name: Record Barakan Beat
         if: steps.vpn.outputs.connected == 'true'
