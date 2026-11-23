@@ -1,0 +1,65 @@
+name: Diagnose Radiko recording
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: Broadcast date (YYYY-MM-DD, JST)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install recording tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg wireguard
+
+      - name: Connect to Japanese VPN
+        env:
+          MULLVAD_ACCOUNT: ${{ secrets.MULLVAD_ACCOUNT }}
+          MULLVAD_WG_CONFIG: ${{ secrets.MULLVAD_WG_CONFIG }}
+        run: |
+          TOKEN=$(curl -sf --max-time 30 -X POST https://api.mullvad.net/auth/v1/token \
+            -H 'content-type: application/json' \
+            -d "{\"account_number\":\"$MULLVAD_ACCOUNT\"}" | jq -er .access_token)
+          echo "::add-mask::$TOKEN"
+          EXPIRY=$(curl -sf --max-time 30 https://api.mullvad.net/accounts/v1/accounts/me \
+            -H "Authorization: Bearer $TOKEN" | jq -er .expiry)
+          test "$(date -d "$EXPIRY" +%s)" -gt "$(date +%s)"
+          sudo install -d -m 700 /etc/wireguard
+          printf '%s\n' "$MULLVAD_WG_CONFIG" | sudo tee /etc/wireguard/wg0.conf > /dev/null
+          sudo chmod 600 /etc/wireguard/wg0.conf
+          sudo wg-quick up wg0
+          for _ in $(seq 30); do
+            LATEST=$(sudo wg show wg0 latest-handshakes | awk '{print $2}')
+            if [ -n "$LATEST" ] && [ "$LATEST" != "0" ]; then
+              break
+            fi
+            sleep 1
+          done
+          test -n "$LATEST" && test "$LATEST" != "0"
+          COUNTRY=$(curl -sf --max-time 30 https://ipinfo.io/json | jq -er .country)
+          echo "VPN country: $COUNTRY"
+          test "$COUNTRY" = JP
+
+      - name: Compare authentication hosts and stream clients
+        env:
+          BROADCAST_DATE: ${{ inputs.date }}
+        run: python3 .github/scripts/diagnose_radiko.py
+
+      - name: Disconnect VPN
+        if: always()
+        run: sudo wg-quick down wg0 || true
