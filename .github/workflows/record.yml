@@ -37,8 +37,9 @@ jobs:
         env:
           INPUT_DATE: ${{ inputs.date }}
         run: |
-          # Use 6 hours ago in JST to handle GitHub Actions queue delays past midnight
-          DATE=${INPUT_DATE:-6 hours ago}
+          # Latest Sunday in JST, so a scheduled run delayed by hours still records that Sunday's show
+          DOW=$(TZ=Asia/Tokyo date +%u)
+          DATE=${INPUT_DATE:-"$(( DOW % 7 )) days ago"}
           JST_DATE_DDMMYYYY=$(TZ=Asia/Tokyo date -d "$DATE" +%d.%m.%Y)
           JST_DATE_YYYYMMDD=$(TZ=Asia/Tokyo date -d "$DATE" +%Y%m%d)
           echo "date_ddmmyyyy=$JST_DATE_DDMMYYYY" >> $GITHUB_OUTPUT
