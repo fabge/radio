@@ -90,10 +90,18 @@ jobs:
         run: |
           sudo wg-quick down wg0 || true
 
+      - name: Cache PANNs model
+        if: success() && steps.vpn.outputs.connected == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/panns_data
+          key: panns-cnn14-decisionlevelmax
+
       - name: Generate music-only version
         if: success() && steps.vpn.outputs.connected == 'true'
         run: |
-          pip install "inaSpeechSegmenter>=0.8.0"
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install panns-inference
           python strip_speech.py \
             "audio/${{ steps.date.outputs.date_ddmmyyyy }}.m4a" \
             "audio/music/${{ steps.date.outputs.date_ddmmyyyy }}.m4a"
