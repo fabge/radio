@@ -24,33 +24,33 @@ for i, file in enumerate(files):
     cog.outl('</div>')
 ]]] -->
 <div class="episode">
+<p>Barakan Beat, 06.12.2026<br>full (<a href="/audio/06.12.2026.m4a" download>download</a>) · music only (<a href="/audio/music/06.12.2026.m4a" download>download</a>)</p>
+<audio id="player1" controls src="/audio/06.12.2026.m4a" preload="none"></audio>
+<audio id="player2" controls src="/audio/music/06.12.2026.m4a" preload="none"></audio>
+</div>
+<div class="episode">
 <p>Barakan Beat, 29.11.2026<br>full (<a href="/audio/29.11.2026.m4a" download>download</a>) · music only (<a href="/audio/music/29.11.2026.m4a" download>download</a>)</p>
-<audio id="player1" controls src="/audio/29.11.2026.m4a" preload="none"></audio>
-<audio id="player2" controls src="/audio/music/29.11.2026.m4a" preload="none"></audio>
+<audio id="player3" controls src="/audio/29.11.2026.m4a" preload="none"></audio>
+<audio id="player4" controls src="/audio/music/29.11.2026.m4a" preload="none"></audio>
 </div>
 <div class="episode">
 <p>Barakan Beat, 22.11.2026<br>full (<a href="/audio/22.11.2026.m4a" download>download</a>) · music only (<a href="/audio/music/22.11.2026.m4a" download>download</a>)</p>
-<audio id="player3" controls src="/audio/22.11.2026.m4a" preload="none"></audio>
-<audio id="player4" controls src="/audio/music/22.11.2026.m4a" preload="none"></audio>
+<audio id="player5" controls src="/audio/22.11.2026.m4a" preload="none"></audio>
+<audio id="player6" controls src="/audio/music/22.11.2026.m4a" preload="none"></audio>
 </div>
 <div class="episode">
 <p>Barakan Beat, 15.11.2026<br>full (<a href="/audio/15.11.2026.m4a" download>download</a>) · music only (<a href="/audio/music/15.11.2026.m4a" download>download</a>)</p>
-<audio id="player5" controls src="/audio/15.11.2026.m4a" preload="none"></audio>
-<audio id="player6" controls src="/audio/music/15.11.2026.m4a" preload="none"></audio>
+<audio id="player7" controls src="/audio/15.11.2026.m4a" preload="none"></audio>
+<audio id="player8" controls src="/audio/music/15.11.2026.m4a" preload="none"></audio>
 </div>
 <div class="episode">
 <p>Barakan Beat, 01.11.2026<br>full (<a href="/audio/01.11.2026.m4a" download>download</a>) · music only (<a href="/audio/music/01.11.2026.m4a" download>download</a>)</p>
-<audio id="player7" controls src="/audio/01.11.2026.m4a" preload="none"></audio>
-<audio id="player8" controls src="/audio/music/01.11.2026.m4a" preload="none"></audio>
+<audio id="player9" controls src="/audio/01.11.2026.m4a" preload="none"></audio>
+<audio id="player10" controls src="/audio/music/01.11.2026.m4a" preload="none"></audio>
 </div>
 <div class="episode">
 <p>Barakan Beat, 25.10.2026<br>full (<a href="/audio/25.10.2026.m4a" download>download</a>) · music only (<a href="/audio/music/25.10.2026.m4a" download>download</a>)</p>
-<audio id="player9" controls src="/audio/25.10.2026.m4a" preload="none"></audio>
-<audio id="player10" controls src="/audio/music/25.10.2026.m4a" preload="none"></audio>
-</div>
-<div class="episode">
-<p>Barakan Beat, 18.10.2026<br>full (<a href="/audio/18.10.2026.m4a" download>download</a>) · music only (<a href="/audio/music/18.10.2026.m4a" download>download</a>)</p>
-<audio id="player11" controls src="/audio/18.10.2026.m4a" preload="none"></audio>
-<audio id="player12" controls src="/audio/music/18.10.2026.m4a" preload="none"></audio>
+<audio id="player11" controls src="/audio/25.10.2026.m4a" preload="none"></audio>
+<audio id="player12" controls src="/audio/music/25.10.2026.m4a" preload="none"></audio>
 </div>
 <!-- [[[end]]] -->
