@@ -14,7 +14,6 @@ import subprocess
 import sys
 
 import numpy as np
-from panns_inference import SoundEventDetection, labels
 
 RATE = 32000
 FPS = 100  # PANNs frames per second
@@ -42,33 +41,59 @@ def fill_gaps(mask, seconds):
 
 
 def probabilities(src):
-    audio = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"], check=True, capture_output=True).stdout, np.float32)
+    from panns_inference import SoundEventDetection, labels
+
+    audio = np.frombuffer(
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"],
+            check=True,
+            capture_output=True,
+        ).stdout,
+        np.float32,
+    )
     sed = SoundEventDetection(device="cpu")
     chunk = 60 * RATE
-    frames = np.concatenate([sed.inference(audio[None, i : i + chunk])[0][: len(audio[i : i + chunk]) // (RATE // FPS)] for i in range(0, len(audio), chunk)])
+    frames = np.concatenate(
+        [sed.inference(audio[None, i : i + chunk])[0][: len(audio[i : i + chunk]) // (RATE // FPS)] for i in range(0, len(audio), chunk)],
+    )
     return frames[:, labels.index("Speech")]
 
 
 def music_intervals(speech):
-    window = int(SMOOTH * FPS)
+    if len(speech) == 0:
+        return []
+    window = min(len(speech), int(SMOOTH * FPS))
     speaking = np.convolve(speech, np.ones(window) / window, "same") > SPEECH
-    density = np.convolve(speaking, np.ones(int(TALK_WINDOW * FPS)), "same") / FPS
+    talk_window = min(len(speaking), int(TALK_WINDOW * FPS))
+    density = np.convolve(speaking, np.ones(talk_window), "same") / FPS
     talk = fill_gaps(speaking & (density >= TALK_DENSITY), TALK_GAP)
     pad = int(PAD * FPS)
     talk = np.convolve(talk, np.ones(2 * pad + 1), "same") > 0
     return [(start / FPS, end / FPS) for start, end in runs(~talk) if end - start >= MIN_MUSIC * FPS]
 
 
-def main(src, dst):
-    kept = music_intervals(probabilities(src))
+def build_filter_complex(kept):
+    if not kept:
+        raise ValueError("No music intervals detected")
 
     lines = [f"[0:a]atrim=start={s:.2f}:end={e:.2f},asetpts=PTS-STARTPTS[a{i}]" for i, (s, e) in enumerate(kept)]
     prev = "a0"
     for i in range(1, len(kept)):
         lines.append(f"[{prev}][a{i}]acrossfade=d={XFADE}[x{i}]")
         prev = f"x{i}"
+    return ";".join(lines), prev
 
-    subprocess.run(["ffmpeg", "-y", "-i", src, "-filter_complex", ";".join(lines), "-map", f"[{prev}]", "-c:a", "aac", "-b:a", "64k", dst], check=True)
+
+def main(src, dst):
+    kept = music_intervals(probabilities(src))
+    if not kept:
+        raise RuntimeError(f"No music intervals detected in {src}")
+
+    filter_complex, out_label = build_filter_complex(kept)
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", src, "-filter_complex", filter_complex, "-map", f"[{out_label}]", "-c:a", "aac", "-b:a", "64k", dst],
+        check=True,
+    )
 
 
 if __name__ == "__main__":

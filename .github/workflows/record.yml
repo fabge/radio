@@ -100,47 +100,54 @@ jobs:
       - name: Generate music-only version
         if: success() && steps.vpn.outputs.connected == 'true'
         run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install panns-inference
+          pip install 'torch<3' --index-url https://download.pytorch.org/whl/cpu
+          pip install panns-inference==0.1.1
           python strip_speech.py \
             "audio/${{ steps.date.outputs.date_ddmmyyyy }}.m4a" \
             "audio/music/${{ steps.date.outputs.date_ddmmyyyy }}.m4a"
 
-      - name: Update README with cog
-        if: success() && steps.vpn.outputs.connected == 'true'
-        run: |
-          pip install cogapp
-          cog -r README.md
-
-      - name: Commit and push if new file
-        if: success() && steps.vpn.outputs.connected == 'true'
-        run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git add audio README.md
-          git diff --staged --quiet || (git commit -m "Record Barakan Beat for ${{ steps.date.outputs.date_ddmmyyyy }}" && git push)
-
-      - name: Cleanup old recordings (keep last 5)
+      - name: Prune old recordings (keep last 5)
+        id: prune
         if: success() && steps.vpn.outputs.connected == 'true'
         run: |
           # Order by the date in the DD.MM.YYYY filename; file mtimes are all
-          # equal after checkout.
+          # equal after checkout. Delete old files before cog so README.md only
+          # lists the 5 recordings that remain.
           OLD=$(ls audio/*.m4a | xargs -n1 basename | awk -F. '{print $3 $2 $1, $0}' | sort -r | tail -n +6 | cut -d' ' -f2)
-          if [ -z "$OLD" ]; then
-            echo "5 or fewer recordings, no cleanup needed"
+          for f in $OLD; do
+            rm -f "audio/$f" "audio/music/$f"
+          done
+          echo "old_files=$(echo "$OLD" | tr '\n' ' ' | xargs)" >> "$GITHUB_OUTPUT"
+
+      - name: Update README with cog
+        if: success() && steps.vpn.outputs.connected == 'true'
+        run: |
+          pip install cogapp==3.6.1
+          cog -r README.md
+
+      - name: Commit and push
+        if: success() && steps.vpn.outputs.connected == 'true'
+        env:
+          OLD_FILES: ${{ steps.prune.outputs.old_files }}
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add -A audio README.md
+          if git diff --staged --quiet; then
             exit 0
           fi
-          echo "Removing old recordings from history:"
-          echo "$OLD"
+          git commit -m "Record Barakan Beat for ${{ steps.date.outputs.date_ddmmyyyy }}"
 
-          pip install git-filter-repo
-
-          PATHS=()
-          for f in $OLD; do
-            PATHS+=(--path "audio/$f" --path "audio/music/$f")
-          done
-          git-filter-repo "${PATHS[@]}" --invert-paths --force
-
-          # Re-add remote and force push
-          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          git push --force origin main
+          if [ -n "$OLD_FILES" ]; then
+            echo "Removing old recordings from history: $OLD_FILES"
+            pip install git-filter-repo
+            PATHS=()
+            for f in $OLD_FILES; do
+              PATHS+=(--path "audio/$f" --path "audio/music/$f")
+            done
+            git-filter-repo "${PATHS[@]}" --invert-paths --force
+            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+            git push --force origin main
+          else
+            git push
+          fi
