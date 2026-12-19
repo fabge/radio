@@ -48,9 +48,4 @@ for i, file in enumerate(files):
 <audio id="player9" controls src="/audio/01.11.2026.m4a" preload="none"></audio>
 <audio id="player10" controls src="/audio/music/01.11.2026.m4a" preload="none"></audio>
 </div>
-<div class="episode">
-<p>Barakan Beat, 25.10.2026<br>full (<a href="/audio/25.10.2026.m4a" download>download</a>) · music only (<a href="/audio/music/25.10.2026.m4a" download>download</a>)</p>
-<audio id="player11" controls src="/audio/25.10.2026.m4a" preload="none"></audio>
-<audio id="player12" controls src="/audio/music/25.10.2026.m4a" preload="none"></audio>
-</div>
 <!-- [[[end]]] -->
