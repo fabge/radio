@@ -36,7 +36,7 @@ Record manually (requires a Japanese IP / VPN):
 Generate the music-only version:
 
 ```sh
-pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 pip install panns-inference
 python strip_speech.py audio/DD.MM.YYYY.m4a audio/music/DD.MM.YYYY.m4a
 ```
