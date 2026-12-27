@@ -100,7 +100,7 @@ jobs:
       - name: Generate music-only version
         if: success() && steps.vpn.outputs.connected == 'true'
         run: |
-          pip install 'torch<3' --index-url https://download.pytorch.org/whl/cpu
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
           pip install panns-inference==0.1.1
           python strip_speech.py \
             "audio/${{ steps.date.outputs.date_ddmmyyyy }}.m4a" \
